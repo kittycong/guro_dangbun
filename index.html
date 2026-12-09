@@ -3356,6 +3356,13 @@ function mapRender() {
     const g = e.target.closest('[data-id]');
     if (!g) { mapSel = null; mapRender(); return; }
     mapSel = g.dataset.id;
+    const now = Date.now();
+    if (g.dataset.k !== 'h' && lastTap.id === mapSel && now - lastTap.t < 400) {
+      lastTap = { id: null, t: 0 };
+      dupOrRename(g.dataset.k, mapSel);
+      return;
+    }
+    lastTap = { id: mapSel, t: now };
     const o = (g.dataset.k === 'd' ? mapS.devices : mapS.rooms).find(x => x.id === mapSel), p = pt(e);
     mapDrag = { o, dx: p.x - o.x, dy: p.y - o.y, resize: g.dataset.k === 'h' };
     svg.setPointerCapture(e.pointerId);
@@ -3381,17 +3388,15 @@ function mapRender() {
     const n = prompt('이름', o.name || (o.t === 'k' ? '' : ''));
     if (n !== null) { if (o.t === 'k') o.name = n.trim(); else if (n.trim()) o.name = n.trim(); mapSave(); mapRender(); }
   };
-  svg.addEventListener('dblclick', e => {
-    if (!mapEdit) return;
-    const g = e.target.closest('[data-id]');
-    if (!g) return;
-    if (g.dataset.k === 'd') {
-      const d = mapS.devices.find(x => x.id === g.dataset.id);
+  const dupOrRename = (k, id) => {
+    if (k === 'd') {
+      const d = mapS.devices.find(x => x.id === id);
       if (!d) return;
       const c = { ...d, id: mapUid(), x: d.x + 20, y: d.y + 20 };
       mapS.devices.push(c); mapSel = c.id; mapSave(); mapRender();
-    } else { mapSel = g.dataset.id; rename(); }
-  });
+    } else if (k === 'r') { mapSel = id; rename(); }
+  };
+  let lastTap = { id: null, t: 0 };
   const add = t => () => { const d = {id: mapUid(), t, x: 330, y: 200}; mapS.devices.push(d); mapSel = d.id; mapSave(); mapRender(); };
   const size = (kw, kh) => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * kw); r.h = Math.max(30, r.h + 10 * kh); mapSave(); mapRender(); };
   $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
