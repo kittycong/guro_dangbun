@@ -3235,8 +3235,8 @@ const MAP_DEFAULT = {
   ],
   devices: [
     {id:'d1',t:'h',x:150,y:85},{id:'d2',t:'t',x:545,y:85},{id:'d3',t:'t',x:590,y:170},
-    {id:'d4',t:'h',x:590,y:318},{id:'d5',t:'h',x:110,y:290},
-    {id:'d6',t:'p',x:83,y:67},{id:'d7',t:'p',x:227,y:111},{id:'d8',t:'p',x:601,y:257},
+    {id:'d4',t:'h',x:582,y:318},{id:'d5',t:'h',x:110,y:290},
+    {id:'d6',t:'p',x:92,y:70},{id:'d7',t:'p',x:215,y:111},{id:'d8',t:'p',x:590,y:262},
     {id:'d9',t:'p',x:165,y:226},{id:'d10',t:'p',x:285,y:230},
     {id:'d11',t:'b',x:320,y:130},
     {id:'d12',t:'p',x:507,y:285}
@@ -3286,8 +3286,8 @@ function mapRender() {
   for (const d of mapS.devices) {
     const T = MAP_TYPES[d.t] || MAP_TYPES.h, n = ++cnt[d.t in cnt ? d.t : 'h'];
     const sel = mapEdit && mapSel === d.id, sk = sel ? '#d97706' : T.stroke, sw = sel ? 3 : 1;
-    const label = d.name || (T.ch + n);
-    const w = d.t === 'k' ? Math.max(44, label.length * 12 + 10) : 30;
+    const label = d.name || T.name;
+    const w = label.length * 12 + 12, rx = Math.max(22, label.length * 6.5 + 9);
     if (T.shape === 'b') {
       h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}><rect x="${d.x - 24}" y="${d.y - 16}" width="48" height="46" fill="#fff" fill-opacity="0.01"${sel ? ' stroke="#d97706" stroke-width="3"' : ''}/>`
         + `<rect x="${d.x - 13}" y="${d.y - 14}" width="26" height="5" rx="2" fill="${T.stroke}"/>`
@@ -3297,13 +3297,13 @@ function mapRender() {
       continue;
     }
     h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}>` + (T.shape === 'e'
-      ? `<ellipse cx="${d.x}" cy="${d.y}" rx="22" ry="13" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`
+      ? `<ellipse cx="${d.x}" cy="${d.y}" rx="${rx}" ry="13" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`
       : `<rect x="${d.x - w / 2}" y="${d.y - 11}" width="${w}" height="22" rx="3" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`)
       + `<text x="${d.x}" y="${d.y}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="${T.tc}" pointer-events="none">${mapEsc(label)}</text></g>`;
   }
   const selR = mapEdit && mapS.rooms.find(x => x.id === mapSel);
   if (selR) h += `<rect data-k="h" data-id="${selR.id}" x="${selR.x + selR.w - 7}" y="${selR.y + selR.h - 7}" width="14" height="14" rx="2" fill="#d97706" stroke="#fff" style="cursor:nwse-resize"/>`;
-  const leg = ['p','h','t','k','b'].filter(t => cnt[t]).map(t => `${MAP_TYPES[t].ch}=${MAP_TYPES[t].name}(${cnt[t]})`).join('   ');
+  const leg = ['p','h','t','k','b'].filter(t => cnt[t]).map(t => `${MAP_TYPES[t].name} ${cnt[t]}`).join('   ');
   h += `<text x="40" y="402" font-size="12" fill="#444">${leg}</text>`;
   svg.innerHTML = h;
   document.getElementById('mapText').textContent =
