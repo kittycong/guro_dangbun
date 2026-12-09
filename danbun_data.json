@@ -627,6 +627,12 @@
     },
     {
       "text": "당번 업무는 출근 직후 오전에 실시해 주세요."
+    },
+    {
+      "text": "출·퇴근 시 각자 자리의 히터와 공기청정기 전원을 반드시 끄고 관리해 주세요.",
+      "note": null,
+      "highlight": true,
+      "enabled": true
     }
   ],
   "manualDuties": {

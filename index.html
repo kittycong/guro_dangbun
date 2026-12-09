@@ -1467,8 +1467,9 @@ let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-12-dutytext-v1';
+const SCHEDULE_VERSION = '2026-12-heater-note-v1';
 const HUMI_RESET_ID = '2026-12-humi-off';
+const DUTY_SYNC_ID = '2026-12-heater-note';
 const CANCELLED_PERSONNEL = [
   { name: '이소영', date: '2026-06-29' },
   { name: '이지원', date: '2026-08-03' },
@@ -1531,6 +1532,7 @@ function saveData() {
     startPoint: state.startPoint,
     humiMonths: HUMI_MONTHS,
     humiResetId: HUMI_RESET_ID,
+    dutySyncId: DUTY_SYNC_ID,
     dutyCommon: DUTY_COMMON_DATA,
     dutyHumi: DUTY_HUMI_DATA,
     dutyNotes: DUTY_NOTES_DATA,
@@ -2558,6 +2560,11 @@ function toggleGuide(header) {
 // ══════════════════════════════════════════
 //  SETTINGS
 // ══════════════════════════════════════════
+function appendNewDutyItems(current = [], defaults = []) {
+  const seen = new Set(current.map(item => item.text));
+  return [...current, ...defaults.filter(item => !seen.has(item.text)).map(item => ({ ...item }))];
+}
+
 function cloneDutyItems(items) {
   return items.map(item => ({
     text: item.text || '',
@@ -3217,6 +3224,18 @@ function renderAll() {
   DUTY_COMMON_DATA  = saved?.dutyCommon ? cloneDutyItems(saved.dutyCommon) : DUTY_COMMON_DATA;
   DUTY_HUMI_DATA    = saved?.dutyHumi ? cloneDutyItems(saved.dutyHumi) : DUTY_HUMI_DATA;
   DUTY_NOTES_DATA   = saved?.dutyNotes ? cloneDutyItems(saved.dutyNotes) : DUTY_NOTES_DATA;
+  // 배포본에 새로 들어온 업무 문구만 뒤에 붙인다. 직접 고친 문구는 그대로 둔다.
+  if (saved && saved.dutySyncId !== DUTY_SYNC_ID) {
+    DUTY_COMMON_DATA = appendNewDutyItems(DUTY_COMMON_DATA, DEFAULT_DUTY_COMMON_DATA);
+    DUTY_HUMI_DATA   = appendNewDutyItems(DUTY_HUMI_DATA, DEFAULT_DUTY_HUMI_DATA);
+    DUTY_NOTES_DATA  = appendNewDutyItems(DUTY_NOTES_DATA, DEFAULT_DUTY_NOTES_DATA);
+    saved.dutyCommon = DUTY_COMMON_DATA;
+    saved.dutyHumi = DUTY_HUMI_DATA;
+    saved.dutyNotes = DUTY_NOTES_DATA;
+    saved.dutySyncId = DUTY_SYNC_ID;
+    localStorage.setItem('danbun_v2', JSON.stringify(saved));
+  }
+
   integrationConfig = saved?.integrationConfig ? { ...integrationConfig, ...saved.integrationConfig } : integrationConfig;
   const cancelledPersonnelRemoved = removeCancelledPersonnelFromState();
   const rosterSynced = syncJoinedEmployeesIntoRoster();
