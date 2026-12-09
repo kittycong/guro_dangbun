@@ -860,7 +860,7 @@ body {
 #mapSheet svg { width: 100%; height: auto; border: 1.5px solid #111; border-radius: 2mm; }
 #mapSheet .ms-list { font-size: 19px; font-weight: 800; line-height: 1.7; padding-left: 6mm; }
 .cal-tight .print-calendar { margin-bottom: 1.5mm; }
-.cal-tight .print-calendar thead { display: none; }
+.cal-tight .print-calendar th { height: 5mm; font-size: calc(13px * var(--fs2, 1)); padding: 0; }
 .cal-tight .print-calendar td { padding: 0.5mm 0.8mm; font-size: calc(14px * var(--fs2, 1)); }
 .cal-tight .print-date { font-size: 1.15em; margin-bottom: 0; }
 .cal-tight .print-duty-name { font-size: calc(19px * var(--fs2, 1)); margin-top: 0.6mm; }
@@ -1102,7 +1102,7 @@ body {
     <label><input type="checkbox" id="printCommon" checked onchange="renderPrintPage()"> 공통업무</label>
     <label id="printHumiOption"><input type="checkbox" id="printHumi" checked onchange="renderPrintPage()"> 가습기</label>
     <label><input type="checkbox" id="printNotes" checked onchange="renderPrintPage()"> 유의사항</label>
-    <label><input type="checkbox" id="printTight" checked onchange="renderPrintPage()"> 여백 없이·요일 숨김·글씨 크게</label>
+    <label><input type="checkbox" id="printTight" checked onchange="renderPrintPage()"> 여백 없이·글씨 크게 (빈 토·일 칸 삭제)</label>
     <label>용지 <select class="input-field" id="printOrient" style="max-width:110px" onchange="renderPrintPage()"><option value="portrait" selected>세로형</option><option value="landscape">가로형</option></select></label>
     <label>달력 크기 <input type="range" id="printCalScale" min="50" max="120" step="5" value="80" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printCalScaleVal">80%</span></label>
     <label>업무 글씨 <input type="range" id="printFontScale" min="80" max="160" step="5" value="120" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printFontScaleVal">120%</span></label>
@@ -1208,6 +1208,7 @@ body {
       <button class="btn btn-sm" id="mapAddT">+ 히터</button>
       <button class="btn btn-sm" id="mapAddK">+ 책상</button>
       <button class="btn btn-sm" id="mapAddB">+ 분리수거함</button>
+      <button class="btn btn-sm" id="mapDeskRot">책상 가로/세로 전환</button>
       <button class="btn btn-sm" id="mapAddR">+ 방</button>
       <button class="btn btn-sm" id="mapAddTeam">+ 팀 구역</button>
       <button class="btn btn-sm" id="mapTeamTog">팀 구역 지정/해제</button>
@@ -2375,7 +2376,21 @@ function renderPrintPage() {
 }
 
 // 달력 행 높이를 가장 큰 행에 맞춰 모두 같게 한다
+function hideEmptyWeekendCols(sheet) {
+  const table = sheet.querySelector('.print-calendar');
+  if (!table || !sheet.classList.contains('cal-tight')) return;
+  [0, 6].forEach(col => {
+    const cells = [...table.querySelectorAll('tbody tr')].map(tr => tr.children[col]).filter(Boolean);
+    const used = cells.some(td => td.querySelector('.print-duty-name, .print-holiday, .print-small'));
+    if (used) return;
+    cells.forEach(td => { td.style.display = 'none'; });
+    const th = table.querySelector('thead tr')?.children[col];
+    if (th) th.style.display = 'none';
+  });
+}
+
 function equalizePrintRows(sheet) {
+  hideEmptyWeekendCols(sheet);
   const rows = [...sheet.querySelectorAll('.print-calendar tbody tr')];
   if (!rows.length) return;
   rows.forEach(r => { r.style.height = ''; });
@@ -3309,6 +3324,12 @@ function mapRender() {
         + `<text x="${d.x}" y="${d.y + 25}" font-size="11" font-weight="600" text-anchor="middle" fill="${T.tc}" pointer-events="none">${mapEsc(d.name || T.name)}</text></g>`;
       continue;
     }
+    if (d.t === 'k' && d.v) {
+      const chars = [...label], vh = chars.length * 14 + 12;
+      h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}><rect x="${d.x - 14}" y="${d.y - vh / 2}" width="28" height="${vh}" rx="3" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`
+        + chars.map((c, i) => `<text x="${d.x}" y="${d.y - vh / 2 + 6 + 14 * i + 7}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="${T.tc}" pointer-events="none">${mapEsc(c)}</text>`).join('') + '</g>';
+      continue;
+    }
     h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}>` + (T.shape === 'e'
       ? `<ellipse cx="${d.x}" cy="${d.y}" rx="${rx}" ry="13" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`
       : `<rect x="${d.x - w / 2}" y="${d.y - 11}" width="${w}" height="22" rx="3" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`)
@@ -3363,7 +3384,8 @@ function mapRender() {
   const add = t => () => { const d = {id: mapUid(), t, x: 330, y: 200}; mapS.devices.push(d); mapSel = d.id; mapSave(); mapRender(); };
   const size = (kw, kh) => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * kw); r.h = Math.max(30, r.h + 10 * kh); mapSave(); mapRender(); };
   $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
-  $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapAddK').onclick = add('k'); $('mapAddB').onclick = add('b');
+  $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapDeskRot').onclick = () => { const d = mapS.devices.find(x => x.id === mapSel && x.t === 'k'); if (!d) { alert('책상을 먼저 누르세요.'); return; } d.v = !d.v; mapSave(); mapRender(); };
+  $('mapAddK').onclick = add('k'); $('mapAddB').onclick = add('b');
   $('mapAddR').onclick = () => { const n = prompt('새 방 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), x: 300, y: 170, w: 80, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
   $('mapAddTeam').onclick = () => { const n = prompt('팀(부서) 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), team: true, x: 300, y: 170, w: 140, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
   $('mapTeamTog').onclick = () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방이나 팀 구역을 먼저 누르세요.'); return; } r.team = !r.team; mapSave(); mapRender(); };
