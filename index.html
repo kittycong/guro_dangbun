@@ -1458,7 +1458,8 @@ let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-11-confirmed-v2';
+const SCHEDULE_VERSION = '2026-12-anchor-v1';
+const HUMI_RESET_ID = '2026-12-humi-off';
 const CANCELLED_PERSONNEL = [
   { name: '이소영', date: '2026-06-29' },
   { name: '이지원', date: '2026-08-03' },
@@ -1520,6 +1521,7 @@ function saveData() {
     manualDuties: state.manualDuties,
     startPoint: state.startPoint,
     humiMonths: HUMI_MONTHS,
+    humiResetId: HUMI_RESET_ID,
     dutyCommon: DUTY_COMMON_DATA,
     dutyHumi: DUTY_HUMI_DATA,
     dutyNotes: DUTY_NOTES_DATA,
@@ -1612,6 +1614,15 @@ function filterManualDutiesBefore(manualDuties = {}, beforeDate = '2026-06-01') 
   );
 }
 
+function dropManualDutiesOfFormerStaff(manualDuties = {}) {
+  const known = new Set(DEFAULT_EMPLOYEES);
+  (DEFAULT_PERSONNEL_CHANGES || []).forEach(ch => { if (ch.type === 'join') known.add(ch.name); });
+  return Object.fromEntries(
+    Object.entries(manualDuties || {}).filter(([, duty]) =>
+      [duty?.hyu, duty?.ga].every(name => !name || known.has(name)))
+  );
+}
+
 function applyPhotoOrderDefaults(saved) {
   if (!saved) return saved;
   saved.employees = [...DEFAULT_EMPLOYEES];
@@ -1620,7 +1631,7 @@ function applyPhotoOrderDefaults(saved) {
   saved.personnelChanges = [...DEFAULT_PERSONNEL_CHANGES];
   saved.scheduleAnchors = [...DEFAULT_SCHEDULE_ANCHORS];
   saved.holidays = mergeByDateName(saved.holidays, DEFAULT_HOLIDAYS);
-  saved.manualDuties = filterManualDutiesBefore(saved.manualDuties, '2026-07-01');
+  saved.manualDuties = dropManualDutiesOfFormerStaff(saved.manualDuties);
   saved.scheduleVersion = SCHEDULE_VERSION;
   return saved;
 }
@@ -3158,6 +3169,12 @@ function renderAll() {
   state.manualDuties = saved?.manualDuties || {};
   state.startPoint = saved?.startPoint || { ...DEFAULT_START };
   HUMI_MONTHS       = saved?.humiMonths || HUMI_MONTHS;
+  if (saved && saved.humiResetId !== HUMI_RESET_ID) {
+    HUMI_MONTHS = [...DEFAULT_HUMI_MONTHS];
+    saved.humiMonths = HUMI_MONTHS;
+    saved.humiResetId = HUMI_RESET_ID;
+    localStorage.setItem('danbun_v2', JSON.stringify(saved));
+  }
   DUTY_COMMON_DATA  = saved?.dutyCommon ? cloneDutyItems(saved.dutyCommon) : DUTY_COMMON_DATA;
   DUTY_HUMI_DATA    = saved?.dutyHumi ? cloneDutyItems(saved.dutyHumi) : DUTY_HUMI_DATA;
   DUTY_NOTES_DATA   = saved?.dutyNotes ? cloneDutyItems(saved.dutyNotes) : DUTY_NOTES_DATA;

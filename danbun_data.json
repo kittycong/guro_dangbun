@@ -17,7 +17,9 @@
     "조승민",
     "노현숙"
   ],
-  "employeeTeams": {},
+  "employeeTeams": {
+    "김유리": "사무행정팀"
+  },
   "startPoint": {
     "date": "2026-06-01",
     "empIndex": 0
@@ -329,15 +331,13 @@
     {
       "date": "2026-11-30",
       "name": "김은서"
+    },
+    {
+      "date": "2026-12-01",
+      "name": "정채윤"
     }
   ],
-  "humiMonths": [
-    9,
-    10,
-    11,
-    12,
-    1
-  ],
+  "humiMonths": [],
   "holidays": [
     {
       "date": "2025-01-01",
