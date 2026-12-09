@@ -917,6 +917,12 @@ body {
   line-height: 1.42;
 }
 .print-duty-section li { margin-bottom: 0.8mm; }
+/* 출력형에서 문구를 바로 고칠 수 있게: 화면에서만 편집 표시가 보인다 */
+.print-edit { border-radius: 3px; padding: 0 2px; cursor: text; }
+.print-edit:hover { background: #FEF3C7; }
+.print-edit:focus { outline: 1px solid var(--accent, #2563EB); background: #fff; }
+.print-note-edit { color: #4B5563; }
+.print-note-edit:empty::before { content: '※ 비고 추가'; color: #9CA3AF; }
 @media (max-width: 700px) {
   .calendar-duo { grid-template-columns: 1fr; }
   .nav-tabs { top: 78px; }
@@ -957,6 +963,8 @@ body {
     overflow: hidden;
   }
   .print-duty-section { break-inside: avoid; }
+  .print-edit { background: none !important; outline: none !important; padding: 0; }
+  .print-note-edit:empty::before { content: ''; }
 }
 </style>
 </head>
@@ -1459,7 +1467,7 @@ let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-12-newjoin-v1';
+const SCHEDULE_VERSION = '2026-12-dutytext-v1';
 const HUMI_RESET_ID = '2026-12-humi-off';
 const CANCELLED_PERSONNEL = [
   { name: '이소영', date: '2026-06-29' },
@@ -2261,9 +2269,9 @@ function renderPrintPage() {
       단, 변경 시 해당 일정표에 변경내용을 필히 표기 바랍니다.<br>
       ※ 당번 업무는 출근 직후 오전에 실시해 주세요.
     </div>
-    ${showCommon ? buildPrintDutySection('☆ 당번이 해야 하는 일 ☆', DUTY_COMMON_DATA, true) : ''}
-    ${showHumi ? buildPrintDutySection(`가습기 당번 업무 (${humiMonthLabel()})`, DUTY_HUMI_DATA, false) : ''}
-    ${showNotes ? buildPrintDutySection('유의사항', DUTY_NOTES_DATA, false) : ''}
+    ${showCommon ? buildPrintDutySection('☆ 당번이 해야 하는 일 ☆', DUTY_COMMON_DATA, true, 'common') : ''}
+    ${showHumi ? buildPrintDutySection(`가습기 당번 업무 (${humiMonthLabel()})`, DUTY_HUMI_DATA, false, 'humi') : ''}
+    ${showNotes ? buildPrintDutySection('유의사항', DUTY_NOTES_DATA, false, 'notes') : ''}
   `;
 }
 
@@ -2305,13 +2313,38 @@ function buildPrintCalendar(year, month) {
   return html;
 }
 
-function buildPrintDutySection(title, items, ordered) {
+function buildPrintDutySection(title, items, ordered, type) {
   const tag = ordered ? 'ol' : 'ul';
-  const rows = items.map(item => {
-    const note = item.note ? ` <span style="color:#4B5563">※ ${escapeHtml(item.note)}</span>` : '';
-    return `<li>${escapeHtml(item.text)}${note}</li>`;
-  }).join('');
+  const rows = items.map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => item.enabled !== false)
+    .map(({ item, idx }) => {
+      const note = `<span class="print-edit print-note-edit" contenteditable="true" data-type="${type}" data-idx="${idx}" data-field="note"
+        onblur="saveDutyTextFromPrint(this)" onkeydown="handlePrintEditKey(event)">${item.note ? '※ ' + escapeHtml(item.note) : ''}</span>`;
+      return `<li><span class="print-edit" contenteditable="true" data-type="${type}" data-idx="${idx}" data-field="text"
+        onblur="saveDutyTextFromPrint(this)" onkeydown="handlePrintEditKey(event)">${escapeHtml(item.text)}</span> ${note}</li>`;
+    }).join('');
+  if (!rows) return '';
   return `<div class="print-duty-section"><h3>${escapeHtml(title)}</h3><${tag}>${rows}</${tag}></div>`;
+}
+
+// 출력형에서 고친 문구를 설정과 같은 데이터에 바로 저장한다.
+function saveDutyTextFromPrint(el) {
+  const items = getDutyCollection(el.dataset.type);
+  const item = items?.[Number(el.dataset.idx)];
+  if (!item) return;
+  const field = el.dataset.field;
+  let value = el.innerText.replace(/\s+/g, ' ').trim();
+  if (field === 'note') value = value.replace(/^※\s*/, '');
+  if (item[field] === value) return;
+  item[field] = value;
+  saveData(); renderAll(); renderPrintPage();
+  showToast('업무 문구 저장 완료');
+  saveSharedSettingsIfConfigured();
+}
+
+function handlePrintEditKey(e) {
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.target.blur(); renderPrintPage(); }
 }
 
 function printDutySheet() {
@@ -2530,6 +2563,7 @@ function cloneDutyItems(items) {
     text: item.text || '',
     note: item.note || '',
     highlight: Boolean(item.highlight),
+    enabled: item.enabled !== false,
   }));
 }
 
@@ -2697,6 +2731,9 @@ function renderDutyEditor(type, containerId) {
         <input class="input-field" value="${escapeHtml(item.text)}" placeholder="업무 내용" onchange="updateDutyItem('${type}', ${idx}, 'text', this.value)">
         <textarea class="input-field setting-note" placeholder="비고 또는 설명" onchange="updateDutyItem('${type}', ${idx}, 'note', this.value)">${escapeHtml(item.note || '')}</textarea>
         <label style="font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center">
+          <input type="checkbox" ${item.enabled !== false ? 'checked' : ''} onchange="updateDutyItem('${type}', ${idx}, 'enabled', this.checked)"> 출력형에 표시
+        </label>
+        <label style="font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center">
           <input type="checkbox" ${item.highlight ? 'checked' : ''} onchange="updateDutyItem('${type}', ${idx}, 'highlight', this.checked)"> 강조 표시
         </label>
       </div>
@@ -2719,13 +2756,13 @@ function renderDutySettings() {
 function updateDutyItem(type, idx, field, value) {
   const items = getDutyCollection(type);
   if (!items[idx]) return;
-  items[idx][field] = field === 'highlight' ? Boolean(value) : String(value).trim();
+  items[idx][field] = (field === 'highlight' || field === 'enabled') ? Boolean(value) : String(value).trim();
   saveData(); renderAll();
   showToast('업무 문구 저장 완료');
 }
 
 function addDutyItem(type) {
-  getDutyCollection(type).push({ text: '새 업무를 입력하세요', note: '', highlight: false });
+  getDutyCollection(type).push({ text: '새 업무를 입력하세요', note: '', highlight: false, enabled: true });
   saveData(); renderAll();
   showToast('업무 항목 추가 완료');
 }
