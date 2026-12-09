@@ -850,6 +850,15 @@ body {
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
+#mapSheet { display: none; color: #111; background: #fff; margin: 0 auto; }
+#mapSheet.port { width: 190mm; }
+#mapSheet.land { width: 277mm; }
+#mapSheet .ms-head { background: #B42318; color: #fff; text-align: center; font-size: 30px; font-weight: 900; padding: 5mm; border-radius: 3mm; }
+#mapSheet .ms-sub { font-size: 17px; font-weight: 800; text-align: center; margin: 4mm 0; }
+#mapSheet .ms-body { display: grid; gap: 5mm; align-items: center; }
+#mapSheet.land .ms-body { grid-template-columns: 1.6fr 1fr; }
+#mapSheet svg { width: 100%; height: auto; border: 1.5px solid #111; border-radius: 2mm; }
+#mapSheet .ms-list { font-size: 19px; font-weight: 800; line-height: 1.7; padding-left: 6mm; }
 .print-land { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; align-items: start; }
 .print-land .print-notes { margin-top: 0; }
 .print-title {
@@ -944,7 +953,9 @@ body {
     font-size: 12px;
   }
   /* only the print sheet generates page boxes -> exactly 1 page */
-  body > *:not(#page-print) { display: none !important; }
+  body:not(.printing-map) > *:not(#page-print) { display: none !important; }
+  body.printing-map > *:not(#mapSheet) { display: none !important; }
+  body.printing-map #mapSheet { display: block; }
   #page-print {
     display: block !important;
     width: auto !important;
@@ -1181,6 +1192,8 @@ body {
   <div class="section-sub">공청기·냉난방기·히터·책상 위치입니다. 야근 시 마지막 퇴근자가 전원을 모두 끄고 퇴근해 주세요.</div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
     <button class="btn btn-sm" id="mapEditBtn">✏️ 수정하기</button>
+    <select class="input-field" id="mapPrintOrient" style="max-width:110px"><option value="landscape" selected>가로형</option><option value="portrait">세로형</option></select>
+    <button class="btn btn-sm btn-primary" id="mapPrintBtn">🖨️ 경고판 인쇄</button>
     <span id="mapTools" style="display:none;flex-wrap:wrap;gap:6px">
       <button class="btn btn-sm" id="mapAddP">+ 공청기</button>
       <button class="btn btn-sm" id="mapAddH">+ 냉난방기</button>
@@ -1189,6 +1202,10 @@ body {
       <button class="btn btn-sm" id="mapAddR">+ 방</button>
       <button class="btn btn-sm" id="mapBig">방 키우기</button>
       <button class="btn btn-sm" id="mapSmall">방 줄이기</button>
+      <button class="btn btn-sm" id="mapWp">가로 +</button>
+      <button class="btn btn-sm" id="mapWm">가로 −</button>
+      <button class="btn btn-sm" id="mapHp">세로 +</button>
+      <button class="btn btn-sm" id="mapHm">세로 −</button>
       <button class="btn btn-sm" id="mapRen">이름 바꾸기</button>
       <button class="btn btn-sm" id="mapDel">선택 삭제</button>
       <button class="btn btn-sm" id="mapReset">처음으로</button>
@@ -3260,6 +3277,8 @@ function mapRender() {
       : `<rect x="${d.x - w / 2}" y="${d.y - 11}" width="${w}" height="22" rx="3" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`)
       + `<text x="${d.x}" y="${d.y}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="${T.tc}" pointer-events="none">${mapEsc(label)}</text></g>`;
   }
+  const selR = mapEdit && mapS.rooms.find(x => x.id === mapSel);
+  if (selR) h += `<rect data-k="h" data-id="${selR.id}" x="${selR.x + selR.w - 7}" y="${selR.y + selR.h - 7}" width="14" height="14" rx="2" fill="#d97706" stroke="#fff" style="cursor:nwse-resize"/>`;
   const leg = ['p','h','t','k'].filter(t => cnt[t]).map(t => `${MAP_TYPES[t].ch}=${MAP_TYPES[t].name}(${cnt[t]})`).join('   ');
   h += `<text x="40" y="402" font-size="12" fill="#444">${leg}</text>`;
   svg.innerHTML = h;
@@ -3267,7 +3286,7 @@ function mapRender() {
     '야근 시 마지막 퇴근자는 공청기·냉난방기·히터 전원을 모두 끄고 퇴근해 주세요.\n'
     + mapLines().map(l => `- ${l.name}(${l.n}): ${l.where}`).join('\n');
   const r = mapS.rooms.find(x => x.id === mapSel), d = mapS.devices.find(x => x.id === mapSel);
-  document.getElementById('mapInfo').textContent = !mapEdit ? '' : r ? `선택: 방 "${r.name}"` : d ? `선택: ${(MAP_TYPES[d.t] || {}).name} (${mapRoomOf(d)})` : '끌어서 옮기고, 방이나 책상을 두 번 누르면 이름을 바꿀 수 있어요.';
+  document.getElementById('mapInfo').textContent = !mapEdit ? '' : r ? `선택: 방 "${r.name}"` : d ? `선택: ${(MAP_TYPES[d.t] || {}).name} (${mapRoomOf(d)})` : '끌어서 옮기고, 선택한 방의 주황 모서리를 끌면 크기가 바뀝니다. 방이나 책상을 두 번 누르면 이름을 바꿀 수 있어요.';
 }
 (function mapInit() {
   const svg = document.getElementById('officeMap'), $ = id => document.getElementById(id);
@@ -3278,14 +3297,20 @@ function mapRender() {
     const g = e.target.closest('[data-id]');
     if (!g) { mapSel = null; mapRender(); return; }
     mapSel = g.dataset.id;
-    const o = (g.dataset.k === 'r' ? mapS.rooms : mapS.devices).find(x => x.id === mapSel), p = pt(e);
-    mapDrag = { o, dx: p.x - o.x, dy: p.y - o.y };
+    const o = (g.dataset.k === 'd' ? mapS.devices : mapS.rooms).find(x => x.id === mapSel), p = pt(e);
+    mapDrag = { o, dx: p.x - o.x, dy: p.y - o.y, resize: g.dataset.k === 'h' };
     svg.setPointerCapture(e.pointerId);
     mapRender();
   });
   svg.addEventListener('pointermove', e => {
     if (!mapDrag) return;
     const p = pt(e);
+    if (mapDrag.resize) {
+      mapDrag.o.w = Math.max(30, Math.round((p.x - mapDrag.o.x) / 5) * 5);
+      mapDrag.o.h = Math.max(30, Math.round((p.y - mapDrag.o.y) / 5) * 5);
+      mapRender();
+      return;
+    }
     mapDrag.o.x = Math.round((p.x - mapDrag.dx) / 5) * 5;
     mapDrag.o.y = Math.round((p.y - mapDrag.dy) / 5) * 5;
     mapRender();
@@ -3299,14 +3324,41 @@ function mapRender() {
   };
   svg.addEventListener('dblclick', e => { if (!mapEdit) return; const g = e.target.closest('[data-id]'); if (g) { mapSel = g.dataset.id; rename(); } });
   const add = t => () => { const d = {id: mapUid(), t, x: 330, y: 200}; mapS.devices.push(d); mapSel = d.id; mapSave(); mapRender(); };
-  const size = k => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * k); r.h = Math.max(30, r.h + 10 * k); mapSave(); mapRender(); };
+  const size = (kw, kh) => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * kw); r.h = Math.max(30, r.h + 10 * kh); mapSave(); mapRender(); };
   $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
   $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapAddK').onclick = add('k');
   $('mapAddR').onclick = () => { const n = prompt('새 방 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), x: 300, y: 170, w: 80, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
-  $('mapBig').onclick = size(1); $('mapSmall').onclick = size(-1); $('mapRen').onclick = rename;
+  $('mapBig').onclick = size(1, 1); $('mapSmall').onclick = size(-1, -1); $('mapWp').onclick = size(1, 0); $('mapWm').onclick = size(-1, 0); $('mapHp').onclick = size(0, 1); $('mapHm').onclick = size(0, -1); $('mapRen').onclick = rename;
   $('mapDel').onclick = () => { if (!mapSel) return; mapS.rooms = mapS.rooms.filter(x => x.id !== mapSel); mapS.devices = mapS.devices.filter(x => x.id !== mapSel); mapSel = null; mapSave(); mapRender(); };
   $('mapReset').onclick = () => { if (!confirm('처음 약도로 되돌릴까요? 고친 내용이 사라집니다.')) return; mapS = JSON.parse(JSON.stringify(MAP_DEFAULT)); mapSel = null; mapSave(); mapRender(); };
 })();
+
+function printMapSheet() {
+  const land = document.getElementById('mapPrintOrient').value === 'landscape';
+  const was = { e: mapEdit, s: mapSel };
+  mapEdit = false; mapSel = null; mapRender();
+  const svgHtml = document.getElementById('officeMap').innerHTML;
+  mapEdit = was.e; mapSel = was.s; mapRender();
+  let sh = document.getElementById('mapSheet');
+  if (!sh) { sh = document.createElement('div'); sh.id = 'mapSheet'; document.body.appendChild(sh); }
+  sh.className = land ? 'land' : 'port';
+  const li = mapLines().map(l => `<li>${escapeHtml(l.name)}(${l.n}): ${escapeHtml(l.where)}</li>`).join('');
+  sh.innerHTML = `<div class="ms-head">⚠ 기기 관리 안내</div>`
+    + `<div class="ms-sub">야근 시 마지막 퇴근자는 아래 기기의 전원을 모두 끄고 퇴근해 주세요.</div>`
+    + `<div class="ms-body"><svg viewBox="0 0 680 430">${svgHtml}</svg><ul class="ms-list">${li}</ul></div>`;
+  let pst = document.getElementById('printPageStyle');
+  if (!pst) { pst = document.createElement('style'); pst.id = 'printPageStyle'; document.head.appendChild(pst); }
+  pst.textContent = `@page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 10mm; }`;
+  document.body.classList.add('printing-map');
+  window.print();
+}
+window.addEventListener('afterprint', () => {
+  if (!document.body.classList.contains('printing-map')) return;
+  document.body.classList.remove('printing-map');
+  const pst = document.getElementById('printPageStyle');
+  if (pst) pst.textContent = '';
+});
+document.getElementById('mapPrintBtn')?.addEventListener('click', printMapSheet);
 
 // ══════════════════════════════════════════
 //  TABS
