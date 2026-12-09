@@ -1200,6 +1200,8 @@ body {
       <button class="btn btn-sm" id="mapAddT">+ 히터</button>
       <button class="btn btn-sm" id="mapAddK">+ 책상</button>
       <button class="btn btn-sm" id="mapAddR">+ 방</button>
+      <button class="btn btn-sm" id="mapAddTeam">+ 팀 구역</button>
+      <button class="btn btn-sm" id="mapTeamTog">팀 구역 지정/해제</button>
       <button class="btn btn-sm" id="mapBig">방 키우기</button>
       <button class="btn btn-sm" id="mapSmall">방 줄이기</button>
       <button class="btn btn-sm" id="mapWp">가로 +</button>
@@ -3210,8 +3212,8 @@ const MAP_TYPES = {
 const MAP_POWER = ['p','h','t'];
 const MAP_DEFAULT = {
   rooms: [
-    {id:'r8',name:'활동지원팀',x:60,y:160,w:320,h:200},
-    {id:'r1',name:'사업팀',x:60,y:50,w:190,h:100},
+    {id:'r8',name:'활동지원팀',x:60,y:160,w:320,h:200,team:true},
+    {id:'r1',name:'사업팀',x:60,y:50,w:190,h:100,team:true},
     {id:'r2',name:'탕비실',x:390,y:50,w:80,h:100},
     {id:'r3',name:'여자화장실',x:470,y:50,w:150,h:100},
     {id:'r4',name:'장애인화장실',x:560,y:150,w:60,h:75},
@@ -3258,12 +3260,12 @@ function mapRender() {
   const svg = document.getElementById('officeMap');
   if (!svg) return;
   let h = '<rect x="40" y="30" width="600" height="340" fill="none" stroke="#999" stroke-width="1.5"/>';
-  for (const r of mapS.rooms) {
-    const dash = r.w * r.h > 40000 ? ' stroke-dasharray="5 4"' : '';
+  for (const r of [...mapS.rooms.filter(x => x.team), ...mapS.rooms.filter(x => !x.team)]) {
+    const dash = (r.team || r.w * r.h > 40000) ? ' stroke-dasharray="5 4"' : '';
     const sel = mapEdit && mapSel === r.id;
     const lines = mapWrap(r.name, r.w);
-    h += `<g data-k="r" data-id="${r.id}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="#f7f7f5" fill-opacity=".6" stroke="${sel ? '#d97706' : '#888'}" stroke-width="${sel ? 3 : 1}"${dash}/>`;
-    lines.forEach((ln, i) => { h += `<text x="${r.x + 6}" y="${r.y + r.h - 8 - (lines.length - 1 - i) * 14}" font-size="12" fill="#444" pointer-events="none">${mapEsc(ln)}</text>`; });
+    h += `<g data-k="r" data-id="${r.id}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="${r.team ? '#EEEDFE' : '#f7f7f5'}" fill-opacity="${r.team ? 0.7 : 0.6}" stroke="${sel ? '#d97706' : (r.team ? '#7F77DD' : '#888')}" stroke-width="${sel ? 3 : 1}"${dash}/>`;
+    lines.forEach((ln, i) => { h += `<text x="${r.x + 6}" y="${r.y + r.h - 8 - (lines.length - 1 - i) * 14}" font-size="12" fill="${r.team ? '#3C3489' : '#444'}"${r.team ? ' font-weight="600"' : ''} pointer-events="none">${mapEsc(ln)}</text>`; });
     h += '</g>';
   }
   const cnt = {p:0,h:0,t:0,k:0};
@@ -3328,6 +3330,8 @@ function mapRender() {
   $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
   $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapAddK').onclick = add('k');
   $('mapAddR').onclick = () => { const n = prompt('새 방 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), x: 300, y: 170, w: 80, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
+  $('mapAddTeam').onclick = () => { const n = prompt('팀(부서) 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), team: true, x: 300, y: 170, w: 140, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
+  $('mapTeamTog').onclick = () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방이나 팀 구역을 먼저 누르세요.'); return; } r.team = !r.team; mapSave(); mapRender(); };
   $('mapBig').onclick = size(1, 1); $('mapSmall').onclick = size(-1, -1); $('mapWp').onclick = size(1, 0); $('mapWm').onclick = size(-1, 0); $('mapHp').onclick = size(0, 1); $('mapHm').onclick = size(0, -1); $('mapRen').onclick = rename;
   $('mapDel').onclick = () => { if (!mapSel) return; mapS.rooms = mapS.rooms.filter(x => x.id !== mapSel); mapS.devices = mapS.devices.filter(x => x.id !== mapSel); mapSel = null; mapSave(); mapRender(); };
   $('mapReset').onclick = () => { if (!confirm('처음 약도로 되돌릴까요? 고친 내용이 사라집니다.')) return; mapS = JSON.parse(JSON.stringify(MAP_DEFAULT)); mapSel = null; mapSave(); mapRender(); };
