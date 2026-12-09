@@ -881,34 +881,34 @@ body {
 .print-calendar th {
   height: calc(6mm * var(--cs, 1));
   background: #EAF7FA;
-  font-size: calc(11px * var(--fs, 1));
+  font-size: calc(11px * (0.6 + 0.4 * var(--cs, 1)));
   font-weight: 900;
 }
 .print-calendar td {
   height: calc(16mm * var(--cs, 1));
   padding: calc(1.1mm * var(--cs, 1));
-  font-size: calc(10px * var(--fs, 1));
+  font-size: calc(10px * (0.6 + 0.4 * var(--cs, 1)));
 }
 .print-date {
   font-weight: 900;
   margin-bottom: calc(1mm * var(--cs, 1));
 }
 .print-duty-name {
-  font-size: calc(12px * var(--fs, 1));
+  font-size: calc(12px * (0.6 + 0.4 * var(--cs, 1)));
   font-weight: 800;
   text-align: center;
   margin-top: calc(1.8mm * var(--cs, 1));
 }
 .print-small {
-  font-size: calc(8px * var(--fs, 1));
+  font-size: calc(8px * (0.6 + 0.4 * var(--cs, 1)));
   font-weight: 700;
   margin-top: calc(1mm * var(--cs, 1));
   padding: calc(0.6mm * var(--cs, 1));
   border-radius: 2mm;
 }
-.print-holiday { color: #B42318; font-weight: 900; text-align: center; margin-top: calc(1.8mm * var(--cs, 1)); font-size: calc(11px * var(--fs, 1)); }
+.print-holiday { color: #B42318; font-weight: 900; text-align: center; margin-top: calc(1.8mm * var(--cs, 1)); font-size: calc(11px * (0.6 + 0.4 * var(--cs, 1))); }
 .print-notes {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--fs, 1));
   font-weight: 700;
   line-height: 1.5;
   margin: 3mm 0 4mm;
@@ -918,13 +918,13 @@ body {
   margin-top: 3mm;
 }
 .print-duty-section h3 {
-  font-size: 16px;
+  font-size: calc(16px * var(--fs, 1));
   margin-bottom: 2.2mm;
 }
 .print-duty-section ol,
 .print-duty-section ul {
   padding-left: 6mm;
-  font-size: 12.2px;
+  font-size: calc(12.2px * var(--fs, 1));
   line-height: 1.42;
 }
 .print-duty-section li { margin-bottom: 0.8mm; }
@@ -1097,7 +1097,7 @@ body {
     <label><input type="checkbox" id="printNotes" checked onchange="renderPrintPage()"> 유의사항</label>
     <label>용지 <select class="input-field" id="printOrient" style="max-width:110px" onchange="renderPrintPage()"><option value="portrait" selected>세로형</option><option value="landscape">가로형</option></select></label>
     <label>달력 크기 <input type="range" id="printCalScale" min="50" max="120" step="5" value="80" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printCalScaleVal">80%</span></label>
-    <label>글씨 크기 <input type="range" id="printFontScale" min="80" max="160" step="5" value="120" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printFontScaleVal">120%</span></label>
+    <label>업무 글씨 <input type="range" id="printFontScale" min="80" max="160" step="5" value="120" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printFontScaleVal">120%</span></label>
     <button class="btn btn-primary" onclick="printDutySheet()">인쇄</button>
   </div>
   <div class="print-sheet" id="printSheet"></div>
@@ -2357,6 +2357,16 @@ function renderPrintPage() {
   } else {
     sheet.innerHTML = html.replace(SPLIT, '');
   }
+  equalizePrintRows(sheet);
+}
+
+// 달력 행 높이를 가장 큰 행에 맞춰 모두 같게 한다
+function equalizePrintRows(sheet) {
+  const rows = [...sheet.querySelectorAll('.print-calendar tbody tr')];
+  if (!rows.length) return;
+  rows.forEach(r => { r.style.height = ''; });
+  const max = Math.max(...rows.map(r => r.getBoundingClientRect().height));
+  if (max > 0) rows.forEach(r => { r.style.height = max + 'px'; });
 }
 
 function mapPrintSection() {
