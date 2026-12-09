@@ -73,6 +73,12 @@
       "type": "join",
       "name": "김수진",
       "after": "손진"
+    },
+    {
+      "date": "2026-12-14",
+      "type": "join",
+      "name": "김민영",
+      "after": "주덕원"
     }
   ],
   "scheduleAnchors": [
@@ -335,6 +341,10 @@
     {
       "date": "2026-12-01",
       "name": "정채윤"
+    },
+    {
+      "date": "2026-12-21",
+      "name": "김민영"
     }
   ],
   "humiMonths": [],
