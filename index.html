@@ -815,11 +815,11 @@ body {
 .btn-sm { padding: 7px 12px; font-size: 16px; }
 .month-nav .month-label { font-size: 32px; min-width: 170px; }
 .month-jump-btn { font-size: 18px; padding: 8px 13px; }
-.cal-header-cell { font-size: 18px; padding: 13px 4px; }
-.cal-cell { min-height: 116px; padding: 9px; }
-.cal-date { font-size: 20px; width: 34px; height: 34px; }
-.holiday-label { font-size: 15px; }
-.duty-chip { font-size: 17px; padding: 4px 9px; border-radius: 14px; }
+.cal-header-cell { font-size: 15px; padding: 8px 4px; }
+.cal-cell { min-height: 88px; padding: 6px; }
+.cal-date { font-size: 16px; width: 28px; height: 28px; }
+.holiday-label { font-size: 13px; }
+.duty-chip { font-size: 15px; padding: 3px 8px; border-radius: 14px; }
 .today-banner { padding: 22px 26px; }
 .today-banner .today-date { font-size: 34px; }
 .today-banner .today-day, .today-duties .label { font-size: 17px; }
@@ -927,9 +927,9 @@ body {
   .calendar-duo { grid-template-columns: 1fr; }
   .nav-tabs { top: 78px; }
   .page { padding: 18px; }
-  .cal-cell { min-height: 96px; padding: 7px; }
-  .cal-date { font-size: 18px; width: 30px; height: 30px; }
-  .duty-chip { font-size: 15px; padding: 3px 7px; }
+  .cal-cell { min-height: 72px; padding: 5px; }
+  .cal-date { font-size: 15px; width: 26px; height: 26px; }
+  .duty-chip { font-size: 13px; padding: 2px 6px; }
 }
 @media print {
   @page { size: A4 portrait; margin: 10mm; }
@@ -984,6 +984,7 @@ body {
   <div class="nav-tab" onclick="switchTab('sequence')">📋 순서 구성표</div>
   <div class="nav-tab" onclick="switchTab('print')">🖨️ 출력</div>
   <div class="nav-tab" onclick="switchTab('duties')">✅ 당번 업무</div>
+  <div class="nav-tab" onclick="switchTab('map')">🗺️ 약도</div>
   <div class="nav-tab" onclick="switchTab('settings')">⚙️ 설정</div>
 </nav>
 
@@ -1167,6 +1168,29 @@ body {
       <ul class="duty-list" id="dutyListNotes"></ul>
     </div>
   </div>
+</div>
+
+<!-- ═══ TAB: 약도 ═══ -->
+<div class="page" id="page-map">
+  <div class="section-title">🗺️ 사무실 약도</div>
+  <div class="section-sub">냉난방기·히터(난), 공기청정기(공) 위치입니다. 야근 시 마지막 퇴근자가 모두 끄고 퇴근해 주세요.</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+    <button class="btn btn-sm" id="mapEditBtn">✏️ 수정하기</button>
+    <span id="mapTools" style="display:none;flex-wrap:wrap;gap:6px">
+      <button class="btn btn-sm" id="mapAddH">+ 난방기</button>
+      <button class="btn btn-sm" id="mapAddP">+ 공청기</button>
+      <button class="btn btn-sm" id="mapAddR">+ 방</button>
+      <button class="btn btn-sm" id="mapBig">방 키우기</button>
+      <button class="btn btn-sm" id="mapSmall">방 줄이기</button>
+      <button class="btn btn-sm" id="mapRen">이름 바꾸기</button>
+      <button class="btn btn-sm" id="mapDel">선택 삭제</button>
+      <button class="btn btn-sm" id="mapReset">처음으로</button>
+    </span>
+  </div>
+  <div id="mapInfo" style="font-size:13px;min-height:18px;margin-bottom:6px;color:var(--text2)"></div>
+  <svg id="officeMap" viewBox="0 0 680 430" style="width:100%;height:auto;background:#fff;border:1px solid var(--border,#ddd);border-radius:8px;touch-action:none;user-select:none"></svg>
+  <div id="mapText" style="white-space:pre-wrap;margin-top:12px;padding:12px 14px;background:#fff;border:1px solid var(--border,#ddd);border-radius:8px;line-height:1.7"></div>
+  <div style="font-size:12px;color:var(--text2);margin-top:6px">수정한 약도는 이 컴퓨터에만 저장됩니다. 방을 두 번 누르면 이름을 바꿀 수 있어요.</div>
 </div>
 
 <!-- ═══ TAB: 설정 ═══ -->
@@ -3110,6 +3134,119 @@ function clearSavedData() {
 }
 
 // ══════════════════════════════════════════
+//  MAP (약도): 난방기·공청기 위치, 수정 가능
+// ══════════════════════════════════════════
+const MAP_KEY = 'office_map_v1';
+const MAP_DEFAULT = {
+  rooms: [
+    {id:'r8',name:'열린 공간',x:60,y:160,w:320,h:200},
+    {id:'r1',name:'왼쪽 위 방',x:60,y:50,w:190,h:100},
+    {id:'r2',name:'탕비실',x:390,y:50,w:80,h:100},
+    {id:'r3',name:'여자화장실',x:470,y:50,w:150,h:100},
+    {id:'r4',name:'장애인화장실',x:560,y:150,w:60,h:75},
+    {id:'r5',name:'대표실',x:395,y:240,w:75,h:120},
+    {id:'r6',name:'휴게실',x:470,y:240,w:75,h:120},
+    {id:'r7',name:'프로그램실',x:545,y:240,w:75,h:120}
+  ],
+  devices: [
+    {id:'d1',t:'h',x:150,y:85},{id:'d2',t:'h',x:545,y:85},{id:'d3',t:'h',x:590,y:170},
+    {id:'d4',t:'h',x:590,y:318},{id:'d5',t:'h',x:110,y:290},
+    {id:'d6',t:'p',x:83,y:67},{id:'d7',t:'p',x:227,y:111},{id:'d8',t:'p',x:601,y:257},
+    {id:'d9',t:'p',x:165,y:226},{id:'d10',t:'p',x:285,y:230}
+  ]
+};
+let mapS = null, mapSel = null, mapEdit = false, mapDrag = null;
+try { mapS = JSON.parse(localStorage.getItem(MAP_KEY)); } catch (e) {}
+if (!mapS || !mapS.rooms || !mapS.devices) mapS = JSON.parse(JSON.stringify(MAP_DEFAULT));
+const mapSave = () => { try { localStorage.setItem(MAP_KEY, JSON.stringify(mapS)); } catch (e) {} };
+const mapUid = () => 'x' + Math.random().toString(36).slice(2, 8);
+const mapEsc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function mapWrap(name, w) {
+  const n = Math.max(2, Math.floor((w - 10) / 12)), out = [];
+  for (let i = 0; i < name.length; i += n) out.push(name.slice(i, i + n));
+  return out;
+}
+function mapRoomOf(d) {
+  let best = null;
+  for (const r of mapS.rooms)
+    if (d.x >= r.x && d.x <= r.x + r.w && d.y >= r.y && d.y <= r.y + r.h && (!best || r.w * r.h < best.w * best.h)) best = r;
+  return best ? best.name : '기타';
+}
+function mapRender() {
+  const svg = document.getElementById('officeMap');
+  if (!svg) return;
+  let h = '<rect x="40" y="30" width="600" height="340" fill="none" stroke="#999" stroke-width="1.5"/>';
+  for (const r of mapS.rooms) {
+    const dash = r.w * r.h > 40000 ? ' stroke-dasharray="5 4"' : '';
+    const sel = mapEdit && mapSel === r.id;
+    const lines = mapWrap(r.name, r.w);
+    h += `<g data-k="r" data-id="${r.id}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="#f7f7f5" fill-opacity=".6" stroke="${sel ? '#d97706' : '#888'}" stroke-width="${sel ? 3 : 1}"${dash}/>`;
+    lines.forEach((ln, i) => { h += `<text x="${r.x + 6}" y="${r.y + r.h - 8 - (lines.length - 1 - i) * 14}" font-size="12" fill="#444" pointer-events="none">${mapEsc(ln)}</text>`; });
+    h += '</g>';
+  }
+  let nh = 0, np = 0;
+  for (const d of mapS.devices) {
+    const isH = d.t === 'h', n = isH ? ++nh : ++np;
+    const sel = mapEdit && mapSel === d.id, sk = sel ? '#d97706' : (isH ? '#0F6E56' : '#185FA5'), sw = sel ? 3 : 1;
+    h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}>` + (isH
+      ? `<ellipse cx="${d.x}" cy="${d.y}" rx="22" ry="13" fill="#E1F5EE" stroke="${sk}" stroke-width="${sw}"/>`
+      : `<rect x="${d.x - 15}" y="${d.y - 11}" width="30" height="22" rx="3" fill="#E6F1FB" stroke="${sk}" stroke-width="${sw}"/>`)
+      + `<text x="${d.x}" y="${d.y}" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central" fill="${isH ? '#085041' : '#0C447C'}" pointer-events="none">${isH ? '난' : '공'}${n}</text></g>`;
+  }
+  h += `<text x="40" y="402" font-size="12" fill="#444">난 = 냉난방기·히터 (${nh}곳)   공 = 공기청정기 (${np}곳)</text>`;
+  svg.innerHTML = h;
+  const grp = t => {
+    const m = new Map();
+    mapS.devices.filter(d => d.t === t).forEach(d => { const k = mapRoomOf(d); m.set(k, (m.get(k) || 0) + 1); });
+    return [...m].map(([k, v]) => v > 1 ? `${k} ${v}` : k).join(' / ');
+  };
+  document.getElementById('mapText').textContent =
+`야근 시 마지막 퇴근자는 냉난방기·히터와 공기청정기 전원을 모두 끄고 퇴근해 주세요.
+- 냉난방기·히터(${nh}): ${grp('h')}
+- 공기청정기(${np}): ${grp('p')}`;
+  const r = mapS.rooms.find(x => x.id === mapSel), d = mapS.devices.find(x => x.id === mapSel);
+  document.getElementById('mapInfo').textContent = !mapEdit ? '' : r ? `선택: 방 "${r.name}"` : d ? `선택: ${d.t === 'h' ? '냉난방기·히터' : '공기청정기'} (${mapRoomOf(d)})` : '끌어서 옮기고, 방을 두 번 누르면 이름을 바꿀 수 있어요.';
+}
+(function mapInit() {
+  const svg = document.getElementById('officeMap'), $ = id => document.getElementById(id);
+  if (!svg) return;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('pointerdown', e => {
+    if (!mapEdit) return;
+    const g = e.target.closest('[data-id]');
+    if (!g) { mapSel = null; mapRender(); return; }
+    mapSel = g.dataset.id;
+    const o = (g.dataset.k === 'r' ? mapS.rooms : mapS.devices).find(x => x.id === mapSel), p = pt(e);
+    mapDrag = { o, dx: p.x - o.x, dy: p.y - o.y };
+    svg.setPointerCapture(e.pointerId);
+    mapRender();
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!mapDrag) return;
+    const p = pt(e);
+    mapDrag.o.x = Math.round((p.x - mapDrag.dx) / 5) * 5;
+    mapDrag.o.y = Math.round((p.y - mapDrag.dy) / 5) * 5;
+    mapRender();
+  });
+  svg.addEventListener('pointerup', () => { if (mapDrag) { mapDrag = null; mapSave(); } });
+  const rename = () => {
+    const r = mapS.rooms.find(x => x.id === mapSel);
+    if (!r) { alert('이름을 바꿀 방을 먼저 누르세요.'); return; }
+    const n = prompt('방 이름', r.name);
+    if (n && n.trim()) { r.name = n.trim(); mapSave(); mapRender(); }
+  };
+  svg.addEventListener('dblclick', e => { if (!mapEdit) return; const g = e.target.closest('[data-k="r"]'); if (g) { mapSel = g.dataset.id; rename(); } });
+  const add = t => () => { const d = {id: mapUid(), t, x: 330, y: 200}; mapS.devices.push(d); mapSel = d.id; mapSave(); mapRender(); };
+  const size = k => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * k); r.h = Math.max(30, r.h + 10 * k); mapSave(); mapRender(); };
+  $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
+  $('mapAddH').onclick = add('h'); $('mapAddP').onclick = add('p');
+  $('mapAddR').onclick = () => { const n = prompt('새 방 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), x: 300, y: 170, w: 80, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
+  $('mapBig').onclick = size(1); $('mapSmall').onclick = size(-1); $('mapRen').onclick = rename;
+  $('mapDel').onclick = () => { if (!mapSel) return; mapS.rooms = mapS.rooms.filter(x => x.id !== mapSel); mapS.devices = mapS.devices.filter(x => x.id !== mapSel); mapSel = null; mapSave(); mapRender(); };
+  $('mapReset').onclick = () => { if (!confirm('처음 약도로 되돌릴까요? 고친 내용이 사라집니다.')) return; mapS = JSON.parse(JSON.stringify(MAP_DEFAULT)); mapSel = null; mapSave(); mapRender(); };
+})();
+
+// ══════════════════════════════════════════
 //  TABS
 // ══════════════════════════════════════════
 function switchTab(name) {
@@ -3124,6 +3261,7 @@ function switchTab(name) {
   }
   if (name === 'table') renderDutyTable();
   if (name === 'sequence') renderSequence();
+  if (name === 'map') mapRender();
   if (name === 'settings') { renderEmployees(); renderHolidays(); renderPersonnelChanges(); renderIntegrationConfig(); renderHumiSettings(); renderDutySettings(); renderSettingsSummary(); }
 }
 
