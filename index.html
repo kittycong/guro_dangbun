@@ -859,6 +859,13 @@ body {
 #mapSheet.land .ms-body { grid-template-columns: 1.6fr 1fr; }
 #mapSheet svg { width: 100%; height: auto; border: 1.5px solid #111; border-radius: 2mm; }
 #mapSheet .ms-list { font-size: 19px; font-weight: 800; line-height: 1.7; padding-left: 6mm; }
+.cal-tight .print-calendar { margin-bottom: 1.5mm; }
+.cal-tight .print-calendar thead { display: none; }
+.cal-tight .print-calendar td { padding: 0.5mm 0.8mm; font-size: calc(14px * var(--fs2, 1)); }
+.cal-tight .print-date { font-size: 1.15em; margin-bottom: 0; }
+.cal-tight .print-duty-name { font-size: calc(19px * var(--fs2, 1)); margin-top: 0.6mm; }
+.cal-tight .print-small { font-size: calc(10.5px * var(--fs2, 1)); margin-top: 0.5mm; padding: 0.4mm; }
+.cal-tight .print-holiday { font-size: calc(14px * var(--fs2, 1)); margin-top: 0.8mm; }
 .print-land { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; align-items: start; }
 .print-land .print-notes { margin-top: 0; }
 .print-title {
@@ -1095,6 +1102,7 @@ body {
     <label><input type="checkbox" id="printCommon" checked onchange="renderPrintPage()"> 공통업무</label>
     <label id="printHumiOption"><input type="checkbox" id="printHumi" checked onchange="renderPrintPage()"> 가습기</label>
     <label><input type="checkbox" id="printNotes" checked onchange="renderPrintPage()"> 유의사항</label>
+    <label><input type="checkbox" id="printTight" checked onchange="renderPrintPage()"> 여백 없이·요일 숨김·글씨 크게</label>
     <label>용지 <select class="input-field" id="printOrient" style="max-width:110px" onchange="renderPrintPage()"><option value="portrait" selected>세로형</option><option value="landscape">가로형</option></select></label>
     <label>달력 크기 <input type="range" id="printCalScale" min="50" max="120" step="5" value="80" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printCalScaleVal">80%</span></label>
     <label>업무 글씨 <input type="range" id="printFontScale" min="80" max="160" step="5" value="120" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printFontScaleVal">120%</span></label>
@@ -2336,6 +2344,11 @@ function renderPrintPage() {
   pst.textContent = `@page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 10mm; }`;
   sheet.style.width = land ? '277mm' : '190mm';
   sheet.style.minHeight = land ? '190mm' : '277mm';
+  const tightEl = document.getElementById('printTight');
+  try { const tv = localStorage.getItem('print_tight'); if (tv !== null && !tightEl.dataset.init) tightEl.checked = tv === '1'; } catch (e) {}
+  tightEl.dataset.init = '1';
+  try { localStorage.setItem('print_tight', tightEl.checked ? '1' : '0'); } catch (e) {}
+  sheet.classList.toggle('cal-tight', tightEl.checked);
   const SPLIT = '<!--split-->';
 
   const html = `
