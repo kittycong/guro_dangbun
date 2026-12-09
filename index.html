@@ -1199,6 +1199,7 @@ body {
       <button class="btn btn-sm" id="mapAddH">+ 냉난방기</button>
       <button class="btn btn-sm" id="mapAddT">+ 히터</button>
       <button class="btn btn-sm" id="mapAddK">+ 책상</button>
+      <button class="btn btn-sm" id="mapAddB">+ 분리수거함</button>
       <button class="btn btn-sm" id="mapAddR">+ 방</button>
       <button class="btn btn-sm" id="mapAddTeam">+ 팀 구역</button>
       <button class="btn btn-sm" id="mapTeamTog">팀 구역 지정/해제</button>
@@ -3217,7 +3218,8 @@ const MAP_TYPES = {
   p:{name:'공청기',ch:'공',fill:'#E6F1FB',stroke:'#185FA5',tc:'#0C447C',shape:'r'},
   h:{name:'냉난방기',ch:'냉',fill:'#E1F5EE',stroke:'#0F6E56',tc:'#085041',shape:'e'},
   t:{name:'히터',ch:'히',fill:'#FAECE7',stroke:'#993C1D',tc:'#712B13',shape:'e'},
-  k:{name:'책상',ch:'책',fill:'#F1EFE8',stroke:'#5F5E5A',tc:'#444441',shape:'r'}
+  k:{name:'책상',ch:'책',fill:'#F1EFE8',stroke:'#5F5E5A',tc:'#444441',shape:'r'},
+  b:{name:'분리수거함',ch:'분',fill:'#EAF3DE',stroke:'#3B6D11',tc:'#27500A',shape:'b'}
 };
 const MAP_POWER = ['p','h','t'];
 const MAP_DEFAULT = {
@@ -3235,7 +3237,8 @@ const MAP_DEFAULT = {
     {id:'d1',t:'h',x:150,y:85},{id:'d2',t:'t',x:545,y:85},{id:'d3',t:'t',x:590,y:170},
     {id:'d4',t:'h',x:590,y:318},{id:'d5',t:'h',x:110,y:290},
     {id:'d6',t:'p',x:83,y:67},{id:'d7',t:'p',x:227,y:111},{id:'d8',t:'p',x:601,y:257},
-    {id:'d9',t:'p',x:165,y:226},{id:'d10',t:'p',x:285,y:230}
+    {id:'d9',t:'p',x:165,y:226},{id:'d10',t:'p',x:285,y:230},
+    {id:'d11',t:'b',x:320,y:130}
   ]
 };
 let mapS = null, mapSel = null, mapEdit = false, mapDrag = null;
@@ -3278,12 +3281,20 @@ function mapRender() {
     lines.forEach((ln, i) => { h += `<text x="${r.x + 6}" y="${r.y + r.h - 8 - (lines.length - 1 - i) * 14}" font-size="12" fill="${r.team ? '#3C3489' : '#444'}"${r.team ? ' font-weight="600"' : ''} pointer-events="none">${mapEsc(ln)}</text>`; });
     h += '</g>';
   }
-  const cnt = {p:0,h:0,t:0,k:0};
+  const cnt = {p:0,h:0,t:0,k:0,b:0};
   for (const d of mapS.devices) {
     const T = MAP_TYPES[d.t] || MAP_TYPES.h, n = ++cnt[d.t in cnt ? d.t : 'h'];
     const sel = mapEdit && mapSel === d.id, sk = sel ? '#d97706' : T.stroke, sw = sel ? 3 : 1;
     const label = d.name || (T.ch + n);
     const w = d.t === 'k' ? Math.max(44, label.length * 12 + 10) : 30;
+    if (T.shape === 'b') {
+      h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}><rect x="${d.x - 24}" y="${d.y - 16}" width="48" height="46" fill="#fff" fill-opacity="0.01"${sel ? ' stroke="#d97706" stroke-width="3"' : ''}/>`
+        + `<rect x="${d.x - 13}" y="${d.y - 14}" width="26" height="5" rx="2" fill="${T.stroke}"/>`
+        + `<path d="M${d.x - 11} ${d.y - 8} L${d.x - 9} ${d.y + 12} L${d.x + 9} ${d.y + 12} L${d.x + 11} ${d.y - 8} Z" fill="${T.fill}" stroke="${T.stroke}" stroke-width="1.5"/>`
+        + `<path d="M${d.x - 4} ${d.y + 1} L${d.x} ${d.y - 4} L${d.x + 4} ${d.y + 1} M${d.x - 3} ${d.y + 6} L${d.x + 3} ${d.y + 6}" fill="none" stroke="${T.stroke}" stroke-width="1.5" stroke-linecap="round"/>`
+        + `<text x="${d.x}" y="${d.y + 25}" font-size="11" font-weight="600" text-anchor="middle" fill="${T.tc}" pointer-events="none">${mapEsc(d.name || T.name)}</text></g>`;
+      continue;
+    }
     h += `<g data-k="d" data-id="${d.id}"${mapEdit ? ' style="cursor:grab"' : ''}>` + (T.shape === 'e'
       ? `<ellipse cx="${d.x}" cy="${d.y}" rx="22" ry="13" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`
       : `<rect x="${d.x - w / 2}" y="${d.y - 11}" width="${w}" height="22" rx="3" fill="${T.fill}" stroke="${sk}" stroke-width="${sw}"/>`)
@@ -3291,7 +3302,7 @@ function mapRender() {
   }
   const selR = mapEdit && mapS.rooms.find(x => x.id === mapSel);
   if (selR) h += `<rect data-k="h" data-id="${selR.id}" x="${selR.x + selR.w - 7}" y="${selR.y + selR.h - 7}" width="14" height="14" rx="2" fill="#d97706" stroke="#fff" style="cursor:nwse-resize"/>`;
-  const leg = ['p','h','t','k'].filter(t => cnt[t]).map(t => `${MAP_TYPES[t].ch}=${MAP_TYPES[t].name}(${cnt[t]})`).join('   ');
+  const leg = ['p','h','t','k','b'].filter(t => cnt[t]).map(t => `${MAP_TYPES[t].ch}=${MAP_TYPES[t].name}(${cnt[t]})`).join('   ');
   h += `<text x="40" y="402" font-size="12" fill="#444">${leg}</text>`;
   svg.innerHTML = h;
   document.getElementById('mapText').textContent =
@@ -3338,7 +3349,7 @@ function mapRender() {
   const add = t => () => { const d = {id: mapUid(), t, x: 330, y: 200}; mapS.devices.push(d); mapSel = d.id; mapSave(); mapRender(); };
   const size = (kw, kh) => () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방을 먼저 누르세요.'); return; } r.w = Math.max(30, r.w + 10 * kw); r.h = Math.max(30, r.h + 10 * kh); mapSave(); mapRender(); };
   $('mapEditBtn').onclick = () => { mapEdit = !mapEdit; mapSel = null; $('mapEditBtn').textContent = mapEdit ? '✔ 수정 끝' : '✏️ 수정하기'; $('mapTools').style.display = mapEdit ? 'flex' : 'none'; mapRender(); };
-  $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapAddK').onclick = add('k');
+  $('mapAddH').onclick = add('h'); $('mapAddT').onclick = add('t'); $('mapAddP').onclick = add('p'); $('mapAddK').onclick = add('k'); $('mapAddB').onclick = add('b');
   $('mapAddR').onclick = () => { const n = prompt('새 방 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), x: 300, y: 170, w: 80, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
   $('mapAddTeam').onclick = () => { const n = prompt('팀(부서) 이름'); if (!n || !n.trim()) return; const r = {id: mapUid(), name: n.trim(), team: true, x: 300, y: 170, w: 140, h: 80}; mapS.rooms.push(r); mapSel = r.id; mapSave(); mapRender(); };
   $('mapTeamTog').onclick = () => { const r = mapS.rooms.find(x => x.id === mapSel); if (!r) { alert('방이나 팀 구역을 먼저 누르세요.'); return; } r.team = !r.team; mapSave(); mapRender(); };
