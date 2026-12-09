@@ -1453,12 +1453,13 @@ let DEFAULT_EMPLOYEE_TEAMS = {};
 let DEFAULT_HOLIDAYS = [];
 let DEFAULT_PERSONNEL_CHANGES = [];
 let DEFAULT_SCHEDULE_ANCHORS = [];
+let DEFAULT_MANUAL_DUTIES = {};
 let DEFAULT_START = { date: '2026-04-01', empIndex: 10 };
 let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-12-anchor-v1';
+const SCHEDULE_VERSION = '2026-12-swap-v1';
 const HUMI_RESET_ID = '2026-12-humi-off';
 const CANCELLED_PERSONNEL = [
   { name: '이소영', date: '2026-06-29' },
@@ -1631,7 +1632,7 @@ function applyPhotoOrderDefaults(saved) {
   saved.personnelChanges = [...DEFAULT_PERSONNEL_CHANGES];
   saved.scheduleAnchors = [...DEFAULT_SCHEDULE_ANCHORS];
   saved.holidays = mergeByDateName(saved.holidays, DEFAULT_HOLIDAYS);
-  saved.manualDuties = dropManualDutiesOfFormerStaff(saved.manualDuties);
+  saved.manualDuties = dropManualDutiesOfFormerStaff({ ...(saved.manualDuties || {}), ...DEFAULT_MANUAL_DUTIES });
   saved.scheduleVersion = SCHEDULE_VERSION;
   return saved;
 }
@@ -3116,6 +3117,7 @@ function renderAll() {
     DEFAULT_HOLIDAYS  = json.holidays  || [];
     DEFAULT_PERSONNEL_CHANGES = json.personnelChanges || [];
     DEFAULT_SCHEDULE_ANCHORS = json.scheduleAnchors || [];
+    DEFAULT_MANUAL_DUTIES = json.manualDuties || {};
     DEFAULT_START     = json.startPoint || DEFAULT_START;
     DEFAULT_HUMI_MONTHS = json.humiMonths || DEFAULT_HUMI_MONTHS;
     DEFAULT_DUTY_COMMON_DATA = cloneDutyItems(json.dutyCommon || []);
@@ -3166,7 +3168,7 @@ function renderAll() {
   state.holidays   = saved?.holidays   || [...DEFAULT_HOLIDAYS];
   state.personnelChanges = saved?.personnelChanges || [...DEFAULT_PERSONNEL_CHANGES];
   state.scheduleAnchors = saved?.scheduleAnchors || [...DEFAULT_SCHEDULE_ANCHORS];
-  state.manualDuties = saved?.manualDuties || {};
+  state.manualDuties = { ...(saved?.manualDuties || {}), ...DEFAULT_MANUAL_DUTIES };
   state.startPoint = saved?.startPoint || { ...DEFAULT_START };
   HUMI_MONTHS       = saved?.humiMonths || HUMI_MONTHS;
   if (saved && saved.humiResetId !== HUMI_RESET_ID) {
