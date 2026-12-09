@@ -1079,7 +1079,7 @@ body {
       <option value="11">11월</option><option value="12">12월</option>
     </select>
     <label><input type="checkbox" id="printCommon" checked onchange="renderPrintPage()"> 공통업무</label>
-    <label><input type="checkbox" id="printHumi" checked onchange="renderPrintPage()"> 가습기</label>
+    <label id="printHumiOption"><input type="checkbox" id="printHumi" checked onchange="renderPrintPage()"> 가습기</label>
     <label><input type="checkbox" id="printNotes" checked onchange="renderPrintPage()"> 유의사항</label>
     <button class="btn btn-primary" onclick="printDutySheet()">인쇄</button>
   </div>
@@ -1467,7 +1467,7 @@ let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-12-heater-note-v1';
+const SCHEDULE_VERSION = '2026-12-humi-hide-v1';
 const HUMI_RESET_ID = '2026-12-humi-off';
 const DUTY_SYNC_ID = '2026-12-heater-note';
 const CANCELLED_PERSONNEL = [
@@ -2260,7 +2260,7 @@ function renderPrintPage() {
   const year = parseInt(document.getElementById('printYear').value);
   const month = parseInt(document.getElementById('printMonth').value);
   const showCommon = document.getElementById('printCommon').checked;
-  const showHumi = document.getElementById('printHumi').checked;
+  const showHumi = document.getElementById('printHumi').checked && HUMI_MONTHS.length > 0;
   const showNotes = document.getElementById('printNotes').checked;
 
   sheet.innerHTML = `
@@ -2698,8 +2698,16 @@ async function loadSharedSettings() {
 
 function renderHumiSettings() {
   const humiText = HUMI_MONTHS.length ? `가습기 당번 (${HUMI_MONTHS.map(m => `${m}월`).join(', ')})` : '가습기 당번 미적용';
+  const humiOff = HUMI_MONTHS.length === 0;
   document.getElementById('humiLegendText').textContent = humiText;
-  document.getElementById('humiDutyTitle').textContent = `💧 ${humiText} 업무`;
+  document.getElementById('humiDutyTitle').textContent = humiOff ? '💧 가습기 당번 업무 (미적용)' : `💧 ${humiText} 업무`;
+  document.querySelectorAll('.legend-item').forEach(el => {
+    if (el.querySelector('#humiLegendText')) el.style.display = humiOff ? 'none' : '';
+  });
+  const humiCard = document.getElementById('humiDutyTitle').closest('.duty-guide-card');
+  if (humiCard) humiCard.style.display = humiOff ? 'none' : '';
+  const humiPrintOption = document.getElementById('printHumiOption');
+  if (humiPrintOption) humiPrintOption.style.display = humiOff ? 'none' : '';
   const wrap = document.getElementById('humiMonthChecks');
   wrap.innerHTML = '';
   document.getElementById('humiMonthSummary').textContent = humiMonthLabel();
