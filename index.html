@@ -850,6 +850,8 @@ body {
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
+.print-land { display: grid; grid-template-columns: 1.3fr 1fr; gap: 6mm; align-items: start; }
+.print-land .print-notes { margin-top: 0; }
 .print-title {
   text-align: center;
   font-size: 25px;
@@ -868,34 +870,34 @@ body {
   vertical-align: top;
 }
 .print-calendar th {
-  height: 6mm;
+  height: calc(6mm * var(--cs, 1));
   background: #EAF7FA;
-  font-size: 11px;
+  font-size: calc(11px * var(--fs, 1));
   font-weight: 900;
 }
 .print-calendar td {
-  height: 16mm;
-  padding: 1.1mm;
-  font-size: 10px;
+  height: calc(16mm * var(--cs, 1));
+  padding: calc(1.1mm * var(--cs, 1));
+  font-size: calc(10px * var(--fs, 1));
 }
 .print-date {
   font-weight: 900;
-  margin-bottom: 1mm;
+  margin-bottom: calc(1mm * var(--cs, 1));
 }
 .print-duty-name {
-  font-size: 12px;
+  font-size: calc(12px * var(--fs, 1));
   font-weight: 800;
   text-align: center;
-  margin-top: 1.8mm;
+  margin-top: calc(1.8mm * var(--cs, 1));
 }
 .print-small {
-  font-size: 8px;
+  font-size: calc(8px * var(--fs, 1));
   font-weight: 700;
-  margin-top: 1mm;
-  padding: 0.6mm;
+  margin-top: calc(1mm * var(--cs, 1));
+  padding: calc(0.6mm * var(--cs, 1));
   border-radius: 2mm;
 }
-.print-holiday { color: #B42318; font-weight: 900; text-align: center; margin-top: 1.8mm; font-size: 11px; }
+.print-holiday { color: #B42318; font-weight: 900; text-align: center; margin-top: calc(1.8mm * var(--cs, 1)); font-size: calc(11px * var(--fs, 1)); }
 .print-notes {
   font-size: 11.5px;
   font-weight: 700;
@@ -1082,6 +1084,9 @@ body {
     <label><input type="checkbox" id="printCommon" checked onchange="renderPrintPage()"> 공통업무</label>
     <label id="printHumiOption"><input type="checkbox" id="printHumi" checked onchange="renderPrintPage()"> 가습기</label>
     <label><input type="checkbox" id="printNotes" checked onchange="renderPrintPage()"> 유의사항</label>
+    <label>용지 <select class="input-field" id="printOrient" style="max-width:110px" onchange="renderPrintPage()"><option value="portrait" selected>세로형</option><option value="landscape">가로형</option></select></label>
+    <label>달력 크기 <input type="range" id="printCalScale" min="50" max="120" step="5" value="80" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printCalScaleVal">80%</span></label>
+    <label>글씨 크기 <input type="range" id="printFontScale" min="80" max="160" step="5" value="120" style="vertical-align:middle;width:130px" oninput="renderPrintPage()"> <span id="printFontScaleVal">120%</span></label>
     <button class="btn btn-primary" onclick="printDutySheet()">인쇄</button>
   </div>
   <div class="print-sheet" id="printSheet"></div>
@@ -2288,10 +2293,35 @@ function renderPrintPage() {
   const showCommon = document.getElementById('printCommon').checked;
   const showHumi = document.getElementById('printHumi').checked && HUMI_MONTHS.length > 0;
   const showNotes = document.getElementById('printNotes').checked;
+  const scaleEl = document.getElementById('printCalScale');
+  try { const sv = localStorage.getItem('print_cal_scale'); if (sv && !scaleEl.dataset.init) scaleEl.value = sv; } catch (e) {}
+  scaleEl.dataset.init = '1';
+  try { localStorage.setItem('print_cal_scale', scaleEl.value); } catch (e) {}
+  document.getElementById('printCalScaleVal').textContent = scaleEl.value + '%';
+  sheet.style.setProperty('--cs', String(scaleEl.value / 100));
+  const fontEl = document.getElementById('printFontScale');
+  try { const fv = localStorage.getItem('print_font_scale'); if (fv && !fontEl.dataset.init) fontEl.value = fv; } catch (e) {}
+  fontEl.dataset.init = '1';
+  try { localStorage.setItem('print_font_scale', fontEl.value); } catch (e) {}
+  document.getElementById('printFontScaleVal').textContent = fontEl.value + '%';
+  sheet.style.setProperty('--fs', String(fontEl.value / 100));
 
-  sheet.innerHTML = `
+  const orientEl = document.getElementById('printOrient');
+  try { const ov = localStorage.getItem('print_orient'); if (ov && !orientEl.dataset.init) orientEl.value = ov; } catch (e) {}
+  orientEl.dataset.init = '1';
+  try { localStorage.setItem('print_orient', orientEl.value); } catch (e) {}
+  const land = orientEl.value === 'landscape';
+  let pst = document.getElementById('printPageStyle');
+  if (!pst) { pst = document.createElement('style'); pst.id = 'printPageStyle'; document.head.appendChild(pst); }
+  pst.textContent = `@page { size: A4 ${land ? 'landscape' : 'portrait'}; margin: 10mm; }`;
+  sheet.style.width = land ? '277mm' : '190mm';
+  sheet.style.minHeight = land ? '190mm' : '277mm';
+  const SPLIT = '<!--split-->';
+
+  const html = `
     <div class="print-title">${year}. ${month}월 당번표</div>
     ${buildPrintCalendar(year, month)}
+    ${SPLIT}
     <div class="print-notes">
       ※ 해당일에 당번이 수행할 수 없는 경우 동료와 상의하여 교체 변경 가능합니다.<br>
       단, 변경 시 해당 일정표에 변경내용을 필히 표기 바랍니다.<br>
@@ -2302,6 +2332,12 @@ function renderPrintPage() {
     ${showNotes ? buildPrintDutySection('유의사항', DUTY_NOTES_DATA, false, 'notes') : ''}
     ${showNotes ? mapPrintSection() : ''}
   `;
+  if (land) {
+    const [left, right] = html.split(SPLIT);
+    sheet.innerHTML = `<div class="print-land"><div>${left}</div><div>${right}</div></div>`;
+  } else {
+    sheet.innerHTML = html.replace(SPLIT, '');
+  }
 }
 
 function mapPrintSection() {
@@ -2399,7 +2435,8 @@ function fitPrintSheet() {
   sheet.style.padding = '0';
   const contentPx = sheet.scrollHeight;
   sheet.setAttribute('style', saved);
-  const pagePx = 277 / 25.4 * 96; // printable height in CSS px
+  const land = document.getElementById('printOrient')?.value === 'landscape';
+  const pagePx = (land ? 190 : 277) / 25.4 * 96; // printable height in CSS px
   sheet.style.zoom = contentPx > pagePx ? (pagePx / contentPx).toFixed(3) : '';
 }
 
