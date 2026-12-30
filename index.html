@@ -1527,9 +1527,10 @@ let DEFAULT_HUMI_MONTHS = [9, 10, 11, 12, 1];
 let DEFAULT_DUTY_COMMON_DATA = [];
 let DEFAULT_DUTY_HUMI_DATA = [];
 let DEFAULT_DUTY_NOTES_DATA = [];
-const SCHEDULE_VERSION = '2026-12-humi-hide-v1';
+const SCHEDULE_VERSION = '2027-holidays-v1';
 const HUMI_RESET_ID = '2026-12-humi-off';
 const DUTY_SYNC_ID = '2026-12-heater-note';
+const HOLIDAY_SYNC_ID = '2027-holidays-v1';
 const CANCELLED_PERSONNEL = [
   { name: '이소영', date: '2026-06-29' },
   { name: '이지원', date: '2026-08-03' },
@@ -3552,6 +3553,16 @@ function renderAll() {
   state.manualDuties = { ...(saved?.manualDuties || {}), ...DEFAULT_MANUAL_DUTIES };
   state.startPoint = saved?.startPoint || { ...DEFAULT_START };
   HUMI_MONTHS       = saved?.humiMonths || HUMI_MONTHS;
+  if (saved && saved.holidaySyncId !== HOLIDAY_SYNC_ID) {
+    // 2027년 공휴일은 저장본에 잘못 들어간 값이 있어 그 해만 통째로 기본값으로 다시 맞춘다
+    saved.holidays = mergeByDateName(
+      (saved.holidays || []).filter(h => !String(h?.date || '').startsWith('2027-')),
+      DEFAULT_HOLIDAYS
+    );
+    saved.holidaySyncId = HOLIDAY_SYNC_ID;
+    state.holidays = saved.holidays;
+    localStorage.setItem('danbun_v2', JSON.stringify(saved));
+  }
   if (saved && saved.humiResetId !== HUMI_RESET_ID) {
     HUMI_MONTHS = [...DEFAULT_HUMI_MONTHS];
     saved.humiMonths = HUMI_MONTHS;
