@@ -2376,6 +2376,18 @@ function renderPrintPage() {
     sheet.innerHTML = html.replace(SPLIT, '');
   }
   equalizePrintRows(sheet);
+  fitPrintSheetToOnePage(sheet, land);
+}
+
+// 내용이 A4 한 장을 넘으면 넘친 만큼만 줄여서 2페이지로 안 넘어가게 한다
+function fitPrintSheetToOnePage(sheet, land) {
+  sheet.style.zoom = '';
+  const pageMm = land ? 190 : 277;          // @page 여백 10mm 를 뺀 인쇄 가능 높이
+  const pagePx = pageMm * 96 / 25.4;
+  const height = sheet.scrollHeight;
+  if (height <= pagePx + 1) return;
+  const ratio = Math.max(0.5, (pagePx / height) * 0.995);
+  sheet.style.zoom = ratio.toFixed(3);
 }
 
 // 달력 행 높이를 가장 큰 행에 맞춰 모두 같게 한다
